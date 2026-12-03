@@ -22,12 +22,9 @@ import java.util.List;
  * nothing has to be set up by hand in MySQL Workbench.
  */
 public class ChatDatabase {
-
-    // >>> EDIT THESE THREE LINES TO MATCH YOUR MYSQL <<<
-    private static final String DEFAULT_URL = "jdbc:mysql://localhost:3306/chat_app"
-            + "?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8";
+    private static final String DEFAULT_URL = "jdbc:mysql://localhost:3306/chat_app?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8";
     private static final String DEFAULT_USER = "root";
-    private static final String DEFAULT_PASSWORD = "YOUR_MYSQL_PASSWORD";
+    private static final String DEFAULT_PASSWORD = "*******";
 
     private static final String DB_URL = setting("db.url", "DB_URL", DEFAULT_URL);
     private static final String DB_USER = setting("db.user", "DB_USER", DEFAULT_USER);
@@ -208,6 +205,7 @@ public class ChatDatabase {
 
     /** Every user that has ever logged in. */
     public static List<String> getAllUsers() throws SQLException {
+        //Collections: Using ArrayList to store database results in memory
         List<String> users = new ArrayList<>();
         try (Connection conn = getConnection();
              Statement st = conn.createStatement();
@@ -247,6 +245,7 @@ public class ChatDatabase {
     public static long insertMessage(String sender, String recipient, String content,
                                      String messageId, long timestampMillis) throws SQLException {
         try (Connection conn = getConnection()) {
+            // ERROR HANDLING: Transaction begins. If one insert fails, we rollback() so we don't get half-saved messages.
             conn.setAutoCommit(false);
             try {
                 try (PreparedStatement ps = conn.prepareStatement(
@@ -468,7 +467,7 @@ public class ChatDatabase {
         return list;
     }
 
-    // ------------------------------------------------------------ data holders
+    // ENCAPSULATION: Data holder classes that group related fields together in pendingMessages, HistoryEntry encapsulation
 
     public static class PendingMessage {
         public long id;
