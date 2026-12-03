@@ -21,6 +21,108 @@ import java.util.List;
  * The database and every table are created automatically on first start, so
  * nothing has to be set up by hand in MySQL Workbench.
  */
+//users
+ public static boolean userExists(String username) throws SQLException {
+        String sql = "SELECT 1 FROM users WHERE username = ?";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    /**
+     * Creates an account.
+     *
+     * @return false if the username is already taken
+     */
+    public static boolean createAccount(String username, String passwordHash) throws SQLException {
+        try (Connection conn = getConnection()) {
+            // Accounts created before passwords existed have no hash: whoever signs up first claims them.
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE users SET password_hash = ? WHERE username = ? AND password_hash IS NULL")) {
+                ps.setString(1, passwordHash);
+                ps.setString(2, username);
+                if (ps.executeUpdate() > 0) return true;
+            }
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "INSERT INTO users (username, password_hash) VALUES (?, ?)")) {
+                ps.setString(1, username);
+                ps.setString(2, passwordHash);
+                ps.executeUpdate();
+                return true;
+            } catch (SQLException e) {
+                if ("23000".equals(e.getSQLState())) return false; // duplicate username
+                throw e;
+            }
+        }
+    }
+
+    /** @return the stored hash, or null if the user does not exist (or has no password yet) */
+    public static String getPasswordHash(String username) throws SQLException {
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement("SELECT password_hash FROM users WHERE username = ?")) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        }
+    }
+
+    public static void updateUserStatus(String username, boolean isOnline) throws SQLException {
+        String upsert = "INSERT INTO users (username, is_online) VALUES (?, ?) "
+                + "ON DUPLICATE KEY UPDATE is_online = VALUES(is_online), last_seen = CURRENT_TIMESTAMP";
+        String log = "INSERT INTO connection_history (username, event_type) VALUES (?, ?)";
+        try (Connection conn = getConnection()) {
+            try (PreparedStatement ps = conn.prepareStatement(upsert)) {
+                ps.setString(1, username);
+                ps.setBoolean(2, isOnline);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = conn.prepareStatement(log)) {
+                ps.setString(1, username);
+                ps.setString(2, isOnline ? "CONNECT" : "DISCONNECT");
+                ps.executeUpdate();
+            }
+        }
+    }
+
+    /** Every user that has ever logged in. */
+    public static List<String> getAllUsers() throws SQLException {
+        List<String> users = new ArrayList<>();
+        try (Connection conn = getConnection();
+             Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT username FROM users ORDER BY username")) {
+            while (rs.next()) users.add(rs.getString(1));
+        }
+        return users;
+    }
+
+    /** @return {username, createdAtMillis, messagesSent} or null */
+    public static String[] getUserProfile(String username) throws SQLException {
+        String sql = "SELECT username, UNIX_TIMESTAMP(created_at) * 1000 AS created_ms, "
+                + "(SELECT COUNT(*) FROM messages WHERE sender = ?) AS sent_count "
+                + "FROM users WHERE username = ?";
+        try (Connection conn = getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, username);
+            ps.setString(2, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new String[]{rs.getString("username"),
+                            String.valueOf(rs.getLong("created_ms")),
+                            String.valueOf(rs.getInt("sent_count"))};
+                }
+            }
+        }
+        return null;
+
+
+
+//user database msg main
+
 public class ChatDatabase {
     private static final String DEFAULT_URL = "jdbc:mysql://localhost:3306/chat_app?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8";
     private static final String DEFAULT_USER = "root";
