@@ -571,15 +571,53 @@ public class ChatDatabase {
 
     // ENCAPSULATION: Data holder classes that group related fields together in pendingMessages, HistoryEntry encapsulation
 
-    public static class PendingMessage {
-        public long id;
+ // INHERITANCE & POLYMORPHISM: Base class for all message types
+    public static abstract class BaseMessage {
         public String sender;
+        public long timestamp;
+
+        // POLYMORPHISM: Every child class must implement its own version of this method
+        public abstract String getMessageType();
+    }
+
+    // Child Class 1 (inherits from BaseMessage)
+    public static class PendingMessage extends BaseMessage {
+        public long id;
         public String content;
         public boolean isFile;
         public String fileName;
-        public long timestamp;
+
+        @Override
+        public String getMessageType() {
+            return "PENDING";
+        }
     }
 
+    // Child Class 2 (inherits from BaseMessage)
+    public static class HistoryEntry extends BaseMessage {
+        public String recipient;
+        public String content;
+        public boolean isFile;
+        public String fileName;
+
+        @Override
+        public String getMessageType() {
+            return "HISTORY";
+        }
+    }
+
+    // Child Class 3 (inherits from BaseMessage)
+    public static class StoredFile extends BaseMessage {
+        public String fileId;
+        public String name;
+        public String recipient;
+        public byte[] data;
+
+        @Override
+        public String getMessageType() {
+            return "FILE";
+        }
+    }
     public static class HistoryEntry {
         public String sender;
         public String recipient;
